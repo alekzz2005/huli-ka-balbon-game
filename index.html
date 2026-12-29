@@ -1298,10 +1298,20 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 .label-xs{display:block;margin-bottom:6px}
 .grid-2{gap:14px}
 .chips,.quick-wrap{gap:10px}
-.controls-row{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:12px}
-.controls-row>:nth-child(3),#stopAlarmBtn{grid-column:1/-1}
+.controls-row{display:flex;flex-direction:column;width:100%;gap:10px}
+.timer-time-row{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px;width:100%}
+.timer-time-row.hidden{display:none}
+.timer-meta-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+#timerControlsRow .btn-sm{font-size:1.05rem;padding:8px 8px;white-space:nowrap}
+#stopAlarmBtn{width:100%}
 #goToRevealBtn{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:30}
-#quitRoundBtn{align-self:center;opacity:.85;margin-top:24px!important}
+#screenPass,#screenTimer{padding-top:16px}
+.pass-actions-row{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:340px;margin-top:20px!important}
+.pass-actions-row .btn{flex:1;min-width:0;font-size:1.05rem;padding:8px 10px;white-space:nowrap}
+#quitRoundBtn{opacity:.9;margin:0!important}
+.brand-title{font-size:clamp(.95rem,4.4vw,1.25rem)!important;line-height:1.25!important}
+.brand-title span{white-space:nowrap}
+.brand-sub{font-size:11px!important;line-height:1.2!important;margin-top:2px;opacity:.85}
 .facilitator-badge{font-size:11px!important;padding:1px 6px;vertical-align:middle;margin-left:6px;background:var(--amber-bg);color:var(--amber-text);border:2px solid var(--amber-border)}
 .about-bio{text-align:left;line-height:1.55;font-size:15px}
 .about-links{display:flex;flex-direction:column;gap:10px;margin:10px 0}
@@ -1337,7 +1347,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         <div class="brand-icon"><i class="i i-search" aria-hidden="true"></i></div>
         <div>
           <div class="brand-title">HULI KA <span>BALBON</span></div>
-          <div class="brand-sub">Guess the Imposter Game by Alekzz</div>
+          <div class="brand-sub">Game by Alekzz</div>
         </div>
       </div>
       <div class="header-actions">
@@ -1493,12 +1503,16 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           <p class="muted-xs" style="text-transform:uppercase;letter-spacing:0.12em;">Pass the phone to</p>
           <h2 id="passPlayerName" style="font-size:36px;font-weight:900;margin-top:4px;">Juan</h2>
           <p class="muted-xs" style="max-width:260px;margin:8px auto 0;">Make sure nobody else is peeking at the screen!</p>
-          <button id="quitRoundBtn" type="button" class="btn btn-secondary btn-sm" style="margin-top:12px">Quit round</button>
         </div>
 
         <button id="iAmPlayerBtn" type="button" class="btn btn-primary" style="width:100%;max-width:300px;padding:16px;font-size:18px;border-radius:22px;">
           <span>I am <span id="iAmPlayerName">Juan</span>!</span>
         </button>
+
+        <div class="pass-actions-row">
+          <button id="removePlayerPassBtn" type="button" class="btn btn-secondary btn-sm">Remove player</button>
+          <button id="quitRoundBtn" type="button" class="btn btn-secondary btn-sm">Quit</button>
+        </div>
       </div>
     </section>
 
@@ -1589,9 +1603,15 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         </div>
 
         <div id="timerControlsRow" class="controls-row">
-          <button id="pauseTimerBtn" type="button" class="btn btn-secondary btn-sm"><i class="i i-pause" aria-hidden="true"></i> Pause</button>
-          <button id="addTimeBtn" type="button" class="btn btn-secondary btn-sm">+30s</button>
-          <button id="musicToggleBtn" type="button" class="btn btn-primary btn-sm"><i class="i i-music" aria-hidden="true"></i> Music: ON</button>
+          <div id="timerTimeBtns" class="timer-time-row">
+            <button id="pauseTimerBtn" type="button" class="btn btn-secondary btn-sm"><i class="i i-pause" aria-hidden="true"></i> Pause</button>
+            <button id="subTimeBtn" type="button" class="btn btn-secondary btn-sm">-30s</button>
+            <button id="addTimeBtn" type="button" class="btn btn-secondary btn-sm">+30s</button>
+          </div>
+          <div class="timer-meta-row">
+            <button id="musicToggleBtn" type="button" class="btn btn-primary btn-sm"><i class="i i-music" aria-hidden="true"></i> Music: ON</button>
+            <button id="removePlayerTimerBtn" type="button" class="btn btn-secondary btn-sm">Remove player</button>
+          </div>
           <button id="stopAlarmBtn" type="button" class="btn btn-danger btn-sm anim-pulse hidden"><i class="i i-bell-off" aria-hidden="true"></i> Stop Alarm</button>
         </div>
       </div>
@@ -1903,36 +1923,189 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       let soundEnabled = true;
       let musicEnabled = true;
       let musicInterval = null;
+      let musicNextTrackTimer = null;
       let musicStep = 0;
       let musicGainNode = null;
       let alarmLoopTimer = null;
       let alarmPlaying = false;
+      let iosSilentAudio = null;
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      function setPlaybackAudioSession() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (e) {}
+      }
+
+      // Create a tiny valid silent WAV blob for older iOS versions without navigator.audioSession
+      // so Web Audio API bypasses the hardware Silent/Mute switch.
+      function ensureIOSSilentFallback() {
+        if (!isIOS || navigator.audioSession || !soundEnabled) return;
+        try {
+          if (!iosSilentAudio) {
+            const sampleRate = 8000;
+            const numSamples = 800; // 0.1s silence
+            const buffer = new ArrayBuffer(44 + numSamples);
+            const view = new DataView(buffer);
+            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + numSamples, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM
+            view.setUint16(22, 1, true); // mono
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate, true);
+            view.setUint16(32, 1, true);
+            view.setUint16(34, 8, true); // 8-bit unsigned
+            writeStr(36, 'data');
+            view.setUint32(40, numSamples, true);
+            for (let i = 0; i < numSamples; i++) view.setUint8(44 + i, 128);
+            const blobUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+            iosSilentAudio = new Audio(blobUrl);
+            iosSilentAudio.setAttribute('playsinline', '');
+            iosSilentAudio.setAttribute('webkit-playsinline', '');
+            iosSilentAudio.loop = true;
+            iosSilentAudio.volume = 0.01;
+          }
+          if (iosSilentAudio.paused) {
+            const p = iosSilentAudio.play();
+            if (p && p.catch) p.catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      function pauseIOSSilentFallback() {
+        try {
+          if (iosSilentAudio && !iosSilentAudio.paused) iosSilentAudio.pause();
+        } catch (e) {}
+      }
+
+      function playSilentUnlockBuffer() {
+        if (!audioCtx) return;
+        try {
+          const buf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 22050);
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.connect(audioCtx.destination);
+          src.start(0);
+        } catch (e) {}
+      }
 
       function unlockAudio() {
+        setPlaybackAudioSession();
+        ensureIOSSilentFallback();
         try {
           if (!audioCtx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (Ctx) audioCtx = new Ctx();
           }
-          if (audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume();
+          if (audioCtx && audioCtx.state !== 'running') {
+            const p = audioCtx.resume();
+            if (p && p.catch) p.catch(() => {});
+            playSilentUnlockBuffer();
           }
         } catch (e) {}
       }
 
+      function ensureAudioRunning() {
+        setPlaybackAudioSession();
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) {
+            try { audioCtx = new Ctx(); } catch (e) { return false; }
+          }
+        }
+        if (!audioCtx) return false;
+        if (audioCtx.state !== 'running') {
+          try {
+            const p = audioCtx.resume();
+            if (p && p.catch) p.catch(() => {});
+          } catch (e) {}
+        }
+        return true;
+      }
+
+      // Keep iOS AudioContext awake/resumed after app switches, locks, or speechSynthesis interruptions
+      setPlaybackAudioSession();
+      ['pointerdown', 'touchstart', 'click'].forEach(evt => {
+        document.addEventListener(evt, () => {
+          if (soundEnabled && (!audioCtx || audioCtx.state !== 'running')) unlockAudio();
+        }, { capture: true, passive: true });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          pauseIOSSilentFallback();
+        } else if (soundEnabled && !$('screenTimer').classList.contains('hidden') && !gameState.isPaused && gameState.remainingSec > 0 && musicEnabled) {
+          unlockAudio();
+          if (!musicInterval) startBgMusic();
+        }
+      });
+
       function playTickSound(freq = 600, duration = 0.045) {
-        if (!soundEnabled || !audioCtx) return;
+        if (!soundEnabled || !ensureAudioRunning()) return;
         try {
+          const now = audioCtx.currentTime;
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
           osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
-          osc.start();
-          osc.stop(audioCtx.currentTime + duration);
+          osc.start(now);
+          osc.stop(now + duration + 0.01);
+        } catch (e) {}
+      }
+
+      // Bright, punchy arcade slot-machine / roulette sound for the impostor reveal
+      function playSlotTickSound(step = 0, isFinal = false) {
+        if (!soundEnabled || !ensureAudioRunning()) return;
+        try {
+          const now = audioCtx.currentTime;
+          if (isFinal) {
+            [523.25, 783.99].forEach((freq, idx) => {
+              const osc = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              osc.type = idx === 0 ? 'triangle' : 'square';
+              osc.frequency.setValueAtTime(freq, now);
+              g.gain.setValueAtTime(idx === 0 ? 0.24 : 0.12, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+              osc.connect(g);
+              g.connect(audioCtx.destination);
+              osc.start(now);
+              osc.stop(now + 0.3);
+            });
+            return;
+          }
+          const pattern = [587.33, 698.46, 783.99, 698.46];
+          const baseFreq = pattern[step % pattern.length] + Math.min(step * 14, 180);
+          const osc = audioCtx.createOscillator();
+          const click = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          const cg = audioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.04);
+          g.gain.setValueAtTime(0.16, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+          click.type = 'triangle';
+          click.frequency.setValueAtTime(baseFreq * 0.5, now);
+          cg.gain.setValueAtTime(0.22, now);
+          cg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          osc.connect(g);
+          click.connect(cg);
+          g.connect(audioCtx.destination);
+          cg.connect(audioCtx.destination);
+          osc.start(now);
+          click.start(now);
+          osc.stop(now + 0.075);
+          click.stop(now + 0.065);
         } catch (e) {}
       }
 
@@ -1949,7 +2122,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       function startBgMusic() {
         stopBgMusic();
-        if (!soundEnabled || !musicEnabled || !audioCtx) return;
+        if (!soundEnabled || !musicEnabled || !ensureAudioRunning()) return;
+        ensureIOSSilentFallback();
         try {
           const compressor = audioCtx.createDynamicsCompressor();
           compressor.threshold.setValueAtTime(-18, audioCtx.currentTime);
@@ -1963,12 +2137,15 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           compressor.connect(musicGainNode);
           musicGainNode.connect(audioCtx.destination);
 
-                    const track = TRACKS[trackIdx % TRACKS.length];
+          const track = TRACKS[trackIdx % TRACKS.length];
           const bassNotes = track.bass, chordNotes = track.chord;
 
           musicStep = 0;
           const playStep = () => {
             if (!soundEnabled || !musicEnabled || !audioCtx || !musicGainNode) return;
+            if (audioCtx.state !== 'running') {
+              try { audioCtx.resume().catch(() => {}); } catch (e) {}
+            }
             const now = audioCtx.currentTime;
             const stepIdx = musicStep % 8;
 
@@ -2022,7 +2199,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
             musicStep++;
             if (musicStep === 96) { // move on to the next tune
               trackIdx++;
-              setTimeout(() => { if (musicInterval) startBgMusic(); }, track.ms);
+              musicNextTrackTimer = setTimeout(() => { if (musicInterval) startBgMusic(); }, track.ms);
             }
           };
 
@@ -2032,6 +2209,10 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       }
 
       function stopBgMusic() {
+        if (musicNextTrackTimer) {
+          clearTimeout(musicNextTrackTimer);
+          musicNextTrackTimer = null;
+        }
         if (musicInterval) {
           clearInterval(musicInterval);
           musicInterval = null;
@@ -2050,7 +2231,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       // Loud Dual-Oscillator Ringtone Alarm
       function playSingleAlarmBurst() {
-        if (!soundEnabled || !audioCtx) return;
+        if (!soundEnabled || !ensureAudioRunning()) return;
         try {
           const now = audioCtx.currentTime;
           const comp = audioCtx.createDynamicsCompressor();
@@ -2107,7 +2288,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       }
 
       function playFanfareSound() {
-        if (!soundEnabled || !audioCtx) return;
+        if (!soundEnabled || !ensureAudioRunning()) return;
         try {
           const now = audioCtx.currentTime;
           [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
@@ -2148,6 +2329,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         if (!soundEnabled) {
           stopBgMusic();
           stopAlarmSound();
+          pauseIOSSilentFallback();
           try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
         } else {
           playTickSound(700, 0.05);
@@ -2905,7 +3087,47 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         speak(`${starter.name} starts the discussion.`, { rate: 0.95 });
       }
 
+      function triggerTimesUp() {
+        clearInterval(gameState.timerInterval);
+        gameState.timerInterval = null;
+        gameState.isPaused = false;
+        $('pauseTimerBtn').innerHTML = `<i class="i i-pause" aria-hidden="true"></i> Pause`;
+        stopBgMusic();
+        updateTimerUI();
+        speak("Time's up!", { rate: 1.0, pitch: 1.1 });
+        playAlarmSound();
+        showToast("Time's up! Vote now!", "error");
+      }
+
+      function startTimerInterval() {
+        clearInterval(gameState.timerInterval);
+        gameState.timerInterval = setInterval(() => {
+          if (gameState.isPaused) return;
+          if (gameState.remainingSec > 0) {
+            gameState.remainingSec--;
+            updateTimerUI();
+
+            // Voiceover reminder every 1 minute (60 seconds)
+            if (gameState.remainingSec > 10 && gameState.remainingSec % 60 === 0) {
+              const mins = gameState.remainingSec / 60;
+              speak(`${mins} ${mins === 1 ? 'minute' : 'minutes'} remaining`, { rate: 1.02 });
+            }
+
+            // Verbal countdown 10 down to 1
+            if (gameState.remainingSec <= 10 && gameState.remainingSec > 0) {
+              speak(String(gameState.remainingSec), { rate: 1.15, pitch: 1.05 });
+              if (gameState.remainingSec <= 5) playTickSound(880, 0.05);
+            }
+
+            if (gameState.remainingSec === 0) {
+              triggerTimesUp();
+            }
+          }
+        }, 1000);
+      }
+
       function startDiscussionScreen(resume) {
+        unlockAudio();
         clearInterval(gameState.timerInterval);
         stopAlarmSound();
         gameState.isPaused = false;
@@ -2933,40 +3155,12 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         });
 
         if (gameState.timeLimitSec === 0) {
-          $('pauseTimerBtn').classList.add('hidden');
-          $('addTimeBtn').classList.add('hidden');
+          $('timerTimeBtns').classList.add('hidden');
           if (musicEnabled) startBgMusic();
         } else {
-          $('pauseTimerBtn').classList.remove('hidden');
-          $('addTimeBtn').classList.remove('hidden');
+          $('timerTimeBtns').classList.remove('hidden');
           if (musicEnabled) startBgMusic();
-
-          gameState.timerInterval = setInterval(() => {
-            if (gameState.isPaused) return;
-            if (gameState.remainingSec > 0) {
-              gameState.remainingSec--;
-              updateTimerUI();
-
-              // Voiceover reminder every 1 minute (60 seconds)
-              if (gameState.remainingSec > 10 && gameState.remainingSec % 60 === 0) {
-                const mins = gameState.remainingSec / 60;
-                speak(`${mins} ${mins === 1 ? 'minute' : 'minutes'} remaining`, { rate: 1.02 });
-              }
-
-              // Verbal countdown 10 down to 1
-              if (gameState.remainingSec <= 10 && gameState.remainingSec > 0) {
-                speak(String(gameState.remainingSec), { rate: 1.15, pitch: 1.05 });
-                if (gameState.remainingSec <= 5) playTickSound(880, 0.05);
-              }
-
-              if (gameState.remainingSec === 0) {
-                clearInterval(gameState.timerInterval);
-                speak("Time's up!", { rate: 1.0, pitch: 1.1 });
-                playAlarmSound();
-                showToast("Time's up! Vote now!", "error");
-              }
-            }
-          }, 1000);
+          startTimerInterval();
         }
 
         updateTimerUI();
@@ -2980,6 +3174,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       });
 
       $('pauseTimerBtn').addEventListener('click', () => {
+        unlockAudio();
         gameState.isPaused = !gameState.isPaused;
         $('pauseTimerBtn').innerHTML = gameState.isPaused ? `<i class="i i-play" aria-hidden="true"></i> Resume` : `<i class="i i-pause" aria-hidden="true"></i> Pause`;
         if (gameState.isPaused) stopBgMusic();
@@ -2987,12 +3182,31 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         updateTimerUI();
       });
 
+      $('subTimeBtn').addEventListener('click', () => {
+        unlockAudio();
+        if (gameState.remainingSec <= 0) {
+          showToast("Timer is already at 00:00!", "info");
+          return;
+        }
+        playTickSound(480, 0.05);
+        gameState.remainingSec = Math.max(0, gameState.remainingSec - 30);
+        if (gameState.remainingSec === 0) {
+          triggerTimesUp();
+        } else {
+          updateTimerUI();
+          showToast("-30 seconds removed!", "info");
+        }
+      });
+
       $('addTimeBtn').addEventListener('click', () => {
+        unlockAudio();
         stopAlarmSound();
+        const wasZero = gameState.remainingSec === 0;
         gameState.remainingSec += 30;
         if (gameState.remainingSec > gameState.timeLimitSec) {
           gameState.timeLimitSec = gameState.remainingSec;
         }
+        if (wasZero && gameState.timeLimitSec > 0 && !gameState.isPaused) startTimerInterval();
         if (!gameState.isPaused && musicEnabled && !musicInterval) startBgMusic();
         updateTimerUI();
         showToast("+30 seconds added!", "success");
@@ -3071,8 +3285,17 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         strip.style.transition = 'transform 6s cubic-bezier(.08,.65,.12,1)';
         strip.style.transform = `translateX(${centre(stop)}px)`;
         clearTimeout(revealTimer);
+        unlockAudio();
         let wait = 70;
-        const tick = () => { playTickSound(220, 0.08); wait *= 1.13; if (wait < 700) revealTimer = setTimeout(tick, wait); else revealTimer = setTimeout(done, 900); };
+        let slotStep = 0;
+        const tick = () => {
+          const nextWait = wait * 1.13;
+          const isFinal = nextWait >= 700;
+          playSlotTickSound(slotStep++, isFinal);
+          wait = nextWait;
+          if (!isFinal) revealTimer = setTimeout(tick, wait);
+          else revealTimer = setTimeout(done, 900);
+        };
         const done = () => {
           if (multi) stage.replaceChildren(...impostors.map(figureNode));
           box.classList.add('named');
@@ -3313,7 +3536,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       $('nextPlayerBtn').after(meaningBtn, changeBtn);
 
       // ==================== v2.0 ====================
-      const VERSION = '2.4.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
+      const VERSION = '2.5.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
       const h = (tag, props) => Object.assign(document.createElement(tag), props);
       const btn = (text, onclick, cls = 'btn btn-secondary btn-sm') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 
@@ -3403,14 +3626,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           saveRound();
         })), 'Cancel');
       }
-      ['screenPass', 'screenTimer'].forEach(id => {
-        const b = btn('Remove player', () => leaveMenu(id));
-        b.classList.add('corner-left');
-        $(id).appendChild(b);
-      });
-      $('quitRoundBtn').textContent = 'Quit';
-      $('quitRoundBtn').classList.add('corner-right');
-      $('screenPass').appendChild($('quitRoundBtn'));
+      $('removePlayerPassBtn').addEventListener('click', () => leaveMenu('screenPass'));
+      $('removePlayerTimerBtn').addEventListener('click', () => leaveMenu('screenTimer'));
 
       // ---- big avatar on the swipe card ----
       const coverAvatar = h('div', { id: 'coverAvatar' });
@@ -3562,10 +3779,6 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
   input.setAttribute('autocapitalize', 'words');
   input.setAttribute('autocomplete', 'off');
   $('addPlayerForm').addEventListener('submit', () => input.focus());
-  document.addEventListener('DOMContentLoaded', () => {
-    $('quitRoundBtn').classList.remove('corner-right');
-    $('iAmPlayerBtn').after($('quitRoundBtn'));
-  });
   let lock = null, busy = false;
   async function sync() {
     const inRound = $('screenSetup').classList.contains('hidden');

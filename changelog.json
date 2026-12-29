@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.5.0",
+  "date": "Dec 29, 2026",
+  "changes": [
+   "Made the HULI KA BALBON title bigger and shortened the subtitle to Game by Alekzz",
+   "Fixed background music and sound effects on iPhone (including Silent mode)",
+   "Added a -30s button to shorten the discussion timer",
+   "Added a punchy slot-machine sound during the impostor reveal",
+   "Moved Remove player next to Quit and into the bottom discussion controls"
+  ]
+ },
+ {
   "version": "2.4.0",
   "date": "Dec 29, 2026",
   "changes": [
