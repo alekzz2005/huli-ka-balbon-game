@@ -1,0 +1,29 @@
+[
+ {
+  "version": "2.1.0",
+  "date": "Dec 29, 2026",
+  "changes": [
+   "A new impostor is picked if the impostor quits before everyone has peeked",
+   "Add the game to your home screen",
+   "Only the slot machine reveal is shown",
+   "Easier to read update notes",
+   "About the creator",
+   "Fixed button and layout problems"
+  ]
+ },
+ {
+  "version": "2.0.0",
+  "date": "Dec 29, 2026",
+  "changes": [
+   "New name: Huli Ka Balbon",
+   "Offline play and update notices",
+   "Slot machine impostor reveal",
+   "Full-screen player cards",
+   "Remove a player mid-game",
+   "Recent players and table view",
+   "Easy, Medium and Hard words",
+   "Report and suggestion button",
+   "Same text color for all roles"
+  ]
+ }
+]
