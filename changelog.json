@@ -1,5 +1,25 @@
 [
  {
+  "version": "2.3.0",
+  "date": "Dec 29, 2026",
+  "changes": [
+   "More space between settings",
+   "Add several names without reopening the keyboard",
+   "Screen stays on during a round",
+   "Reveal button stays within reach",
+   "Quit moved away from the main button"
+  ]
+ },
+ {
+  "version": "2.2.0",
+  "date": "Dec 29, 2026",
+  "changes": [
+   "New retro 8-bit pixel look",
+   "Pixel icons and confetti",
+   "Light and dark arcade colors"
+  ]
+ },
+ {
   "version": "2.1.0",
   "date": "Dec 29, 2026",
   "changes": [
