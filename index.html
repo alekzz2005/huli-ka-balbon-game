@@ -1299,7 +1299,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 .grid-2{gap:14px}
 .chips,.quick-wrap{gap:10px}
 .controls-row{display:flex;flex-direction:column;width:100%;gap:10px}
-.timer-time-row{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px;width:100%}
+.timer-time-row{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;width:100%}
 .timer-time-row.hidden{display:none}
 .timer-meta-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
 #timerControlsRow .btn-sm{font-size:1.05rem;padding:8px 8px;white-space:nowrap}
@@ -1604,8 +1604,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
         <div id="timerControlsRow" class="controls-row">
           <div id="timerTimeBtns" class="timer-time-row">
-            <button id="pauseTimerBtn" type="button" class="btn btn-secondary btn-sm"><i class="i i-pause" aria-hidden="true"></i> Pause</button>
             <button id="subTimeBtn" type="button" class="btn btn-secondary btn-sm">-30s</button>
+            <button id="pauseTimerBtn" type="button" class="btn btn-secondary btn-sm"><i class="i i-pause" aria-hidden="true"></i> Pause</button>
             <button id="addTimeBtn" type="button" class="btn btn-secondary btn-sm">+30s</button>
           </div>
           <div class="timer-meta-row">
@@ -1671,7 +1671,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      // ==================== 76 CURATED FILIPINO WORDS ACROSS 5 CATEGORIES ====================
+      // ==================== WORD BANK, EXPANDED TO 1,000 ENTRIES ====================
       const WORD_BANK = [
         // 1. Pagkain & Inumin (16)
         { word: "Lechon", category: "Pagkain & Inumin", hint: "Crispy" },
@@ -1929,6 +1929,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       let alarmLoopTimer = null;
       let alarmPlaying = false;
       let iosSilentAudio = null;
+      let audioResumePromise = null;
+      let audioResumeCallbacks = [];
       const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -1996,23 +1998,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         } catch (e) {}
       }
 
-      function unlockAudio() {
-        setPlaybackAudioSession();
-        ensureIOSSilentFallback();
-        try {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
-          }
-          if (audioCtx && audioCtx.state !== 'running') {
-            const p = audioCtx.resume();
-            if (p && p.catch) p.catch(() => {});
-            playSilentUnlockBuffer();
-          }
-        } catch (e) {}
-      }
-
-      function ensureAudioRunning() {
+      function ensureAudioRunning(onReady) {
         setPlaybackAudioSession();
         if (!audioCtx) {
           const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -2022,12 +2008,35 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         }
         if (!audioCtx) return false;
         if (audioCtx.state !== 'running') {
+          if (onReady) audioResumeCallbacks.push(onReady);
+          if (audioResumePromise) return false;
           try {
-            const p = audioCtx.resume();
-            if (p && p.catch) p.catch(() => {});
-          } catch (e) {}
+            audioResumePromise = audioCtx.resume().then(() => {
+              audioResumePromise = null;
+              if (!audioCtx || audioCtx.state !== 'running') {
+                audioResumeCallbacks = [];
+                return;
+              }
+              playSilentUnlockBuffer();
+              const callbacks = audioResumeCallbacks;
+              audioResumeCallbacks = [];
+              callbacks.forEach(callback => callback());
+            }).catch(() => {
+              audioResumePromise = null;
+              audioResumeCallbacks = [];
+            });
+          } catch (e) {
+            audioResumeCallbacks = [];
+          }
+          return false;
         }
         return true;
+      }
+
+      function unlockAudio() {
+        setPlaybackAudioSession();
+        ensureIOSSilentFallback();
+        ensureAudioRunning();
       }
 
       // Keep iOS AudioContext awake/resumed after app switches, locks, or speechSynthesis interruptions
@@ -2047,7 +2056,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       });
 
       function playTickSound(freq = 600, duration = 0.045) {
-        if (!soundEnabled || !ensureAudioRunning()) return;
+        if (!soundEnabled) return;
+        if (!ensureAudioRunning(() => { if (soundEnabled) playTickSound(freq, duration); })) return;
         try {
           const now = audioCtx.currentTime;
           const osc = audioCtx.createOscillator();
@@ -2065,7 +2075,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       // Bright, punchy arcade slot-machine / roulette sound for the impostor reveal
       function playSlotTickSound(step = 0, isFinal = false) {
-        if (!soundEnabled || !ensureAudioRunning()) return;
+        if (!soundEnabled) return;
+        if (!ensureAudioRunning(() => { if (soundEnabled) playSlotTickSound(step, isFinal); })) return;
         try {
           const now = audioCtx.currentTime;
           if (isFinal) {
@@ -2122,7 +2133,12 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       function startBgMusic() {
         stopBgMusic();
-        if (!soundEnabled || !musicEnabled || !ensureAudioRunning()) return;
+        if (!soundEnabled || !musicEnabled) return;
+        if (!ensureAudioRunning(() => {
+          if (soundEnabled && musicEnabled && !gameState.isPaused &&
+            (gameState.timeLimitSec === 0 || gameState.remainingSec > 0) &&
+            !$('screenTimer').classList.contains('hidden')) startBgMusic();
+        })) return;
         ensureIOSSilentFallback();
         try {
           const compressor = audioCtx.createDynamicsCompressor();
@@ -2231,7 +2247,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       // Loud Dual-Oscillator Ringtone Alarm
       function playSingleAlarmBurst() {
-        if (!soundEnabled || !ensureAudioRunning()) return;
+        if (!soundEnabled) return;
+        if (!ensureAudioRunning(() => { if (soundEnabled && alarmPlaying) playSingleAlarmBurst(); })) return;
         try {
           const now = audioCtx.currentTime;
           const comp = audioCtx.createDynamicsCompressor();
@@ -2288,7 +2305,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       }
 
       function playFanfareSound() {
-        if (!soundEnabled || !ensureAudioRunning()) return;
+        if (!soundEnabled) return;
+        if (!ensureAudioRunning(() => { if (soundEnabled) playFanfareSound(); })) return;
         try {
           const now = audioCtx.currentTime;
           [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
@@ -3521,7 +3539,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         const imp = gameState.impostorIds.includes(players[gameState.currentPlayerIndex].id);
         const w = gameState.currentWord;
         $('mTitle').textContent = imp ? 'You are the impostor' : w.word;
-        $('mText').textContent = imp ? 'There is no meaning to show you. Close this and play along.' : (MEANINGS[w.word] || '');
+        $('mText').textContent = imp ? 'There is no meaning to show you. Close this and play along.' : (MEANINGS[w.word] || `A ${w.category.toLowerCase()} item. Hint: ${w.hint}.`);
         dlg.showModal();
       });
       // only the chosen facilitator can change the word
@@ -3536,7 +3554,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       $('nextPlayerBtn').after(meaningBtn, changeBtn);
 
       // ==================== v2.0 ====================
-      const VERSION = '2.5.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
+      const VERSION = '2.6.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
       const h = (tag, props) => Object.assign(document.createElement(tag), props);
       const btn = (text, onclick, cls = 'btn btn-secondary btn-sm') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 
@@ -3653,6 +3671,46 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         MEANINGS[word] = meaning;
         if (!WORD_BANK.some(w => w.word === word)) WORD_BANK.push({ word, category, hint });
       }));
+      const WORD_BANK_LIMIT = 1000;
+      const WORD_EXPANSION = {
+        'Pagkain & Inumin': 'Pancit Bihon:Salabat|Pancit Malabon:Sarsa|Pancit Palabok:Hipon|Pancit Lomi:Makapal|Pancit Habhab:Dahon|Batchoy:Sabaw|Miswa Soup:Miswa|Sopas:Krema|Bulanglang:Sabaw|Inihaw na Liempo:Uling|Crispy Pata:Malutong|Kare-Kareng Gulay:Sarsa|Pork Barbecue:Tuhog|Chicken Binakol:Buko|Chicken Afritada:Kamatis|Menudo:Patatas|Mechado:Tinik|Morcon:Palaman|Embutido:Hiwa|Pork Humba:Matamis|Pochero:Saging|Nilagang Baka:Sabaw|Ginisang Monggo:Biyernes|Ginisang Ampalaya:Pait|Tortang Talong:Talong|Lumpiang Shanghai:Party|Lumpiang Sariwa:Sarsa|Okoy:Hipon|Tokwa’t Baboy:Suka|Dinakdakan:Ilocos|Kilawin:Suka|Kinilaw na Isda:Sariwa|Tinapa:Usok|Daing na Bangus:Almusal|Inihaw na Bangus:Uling|Paksiw na Bangus:Suka|Tapa:Almusal|Tapsilog:Sinangag|Longsilog:Longganisa|Tocilog:Tocino|Hotsilog:Hotdog|Bangsilog:Bangus|Bistek Tagalog:Sibuyas|Sinigang na Baboy:Maasim|Sinigang na Hipon:Hipon|Sinigang na Salmon:Isda|Sinigang na Miso:Miso|Adobong Pusit:Tinta|Adobong Kangkong:Dahon|Adobong Sitaw:Berde|Lechon Kawali:Kawali|Puto Cheese:Keso|Puto Maya:Malagkit|Kalamay:Malagkit|Sapin-Sapin:Makulay|Palitaw:Latik|Buko Pandan:Pandan|Mais Con Yelo:Mais|Cassava Cake:Kamoteng Kahoy|Ube Halaya:Lila|Maja Blanca:Mais|Pichi-Pichi:Ni-yog|Pancit Sotanghon:Salamin|Pancit Molo:Siomai|Pancit Chami:Quezon|Pancit Cabagan:Isabela|Pancit Batil Patung:Tuguegarao|Pancit Bam-I:Cebu|Pancit Puso:Kanin|Pancit Luglug:Hipon|Pancit Bato:Bicol|Pancit Estacion:Lucban|Pancit Efuven:Pampanga|Pancit Langlang:Keso|Pancit Choca:Itim|Pancit Kinalas:Naga',
+        'Lugar sa Pinas': 'Manila:Kapitolyo|Quezon City:Timog|Makati:Ayala|Pasig:Ortigas|Mandaluyong:Shaw|Taguig:BGC|Pasay:Bay|Parañaque:Paliparan|Las Piñas:Bamboo|Muntinlupa:Alabang|Valenzuela:North|Caloocan:Monumento|Marikina:Sapatos|San Juan:Greenhills|Malabon:Pancit|Navotas:Isda|Pateros:Balut|Antipolo:Simbahan|Batangas City:Barko|Lipa:Kapeng Barako|Lucena:Quezon|Naga City:Penafrancia|Legazpi City:Mayon|Sorsogon City:Bicol|Tacloban:San Juanico|Ormoc:Baybay|Calbayog:Samar|Catbalogan:Samar|Roxas City:Capiz|Kalibo:Ati-Atihan|Bacolod:Masskara|San Carlos:Pangasinan|Kabankalan:Negros|Tagbilaran:Bohol|Butuan:Agusan|Cagayan de Oro:Whitewater|Iligan:Talon|General Santos:Tuna|Zamboanga City:Vinta|Cotabato City:Rio Grande|Marawi:Lanao|Pagadian:Zamboanga|Dipolog:Zamboanga|Surigao City:Mindanao|Tandag:Surigao|Puerto Princesa:Underground River|El Nido:Lagoon|Baler:Surfing|Cabanatuan:Kanin|Dagupan:Bangus|San Fernando Pampanga:Parol|Angeles City:Kapampangan|Olongapo:Subic|Tarlac City:Gitna|Urdaneta:Pangasinan|Laoag:Ilocos|Batac:Empanada|Tuguegarao:Chicharabao|Aparri:Cagayan|Ilocos Norte:Laoag|Pangasinan:Bangus|Cavite:Katipunan|Laguna:Hot Spring|Rizal Province:Antipolo|Quezon Province:Niyog|Marinduque:Moriones|Romblon:Marmol|Masbate:Rodeo|Catanduanes:Abaka|Camarines Norte:Parola|Camarines Sur:Mayon|Antique:Panay|Aklan:Boracay|Capiz:Talaba|Guimaras:Mangga|Negros Occidental:Bacolod|Samar:San Juanico|Leyte:Landing|Biliran:Talon|Eastern Samar:Guiuan|Northern Samar:Catarman|Western Samar:Calbayog',
+        'Ugali & Kultura': 'Bayanihan Spirit:Tulong|Pagmamano:Kamay|Pamanhikan:Pamilya|Harana sa Gabi:Gitara|Pabasa:Awit|Flores de Mayo:Bulaklak|Santacruzan:Reyna|Pahiyas Festival:Kulay|Ati-Atihan:Sayaw|Dinagyang:Iloilo|Kadayawan:Davao|Panagbenga:Baguio|Masskara:Bacolod|Moriones:Maskara|Higantes Festival:Papier-mache|Pintados Festival:Leyte|Bambanti Festival:Isabela|Kaamulan Festival:Bukidnon|Obando Fertility Rites:Sayaw|Peñafrancia Festival:Naga|Pista ng Nazareno:Quiapo|Carabao Festival:Pulilan|Giant Lantern Festival:Pampanga|Lanzones Festival:Camiguin|Tuna Festival:GenSan|Pahiyas Kiping:Makukulay|Parol Making:Pasko|Tinikling:Bamboo|Cariñosa:Panyo|Pandanggo sa Ilaw:Ilaw|Singkil:Maranao|Subli:Batangas|Maglalatik:Niyog|Itik-Itik:Sayaw|Kumintang:Awit|Balitaw:Visayas|Kundiman:Pag-ibig|Rondalla:Piyesa|Kulintang:Gong|Agung:Musika|Gangsa:Kalinga|Balisong:Batangas|Kulambo sa Pista:Handaan|Boodle Table:Salo-salo|Pabitin sa Fiesta:Regalo|Perya sa Barangay:Laro|Tupada:Kalapati|Palengke Day:Tawad|Fiesta Queen:Reyna|Bisperas ng Pasko:Disyembre|Araw ng mga Patay:Undas|Undas Lantern:Kandila|Salu-Salo:Kainan|Pagmamano sa Ninong:Pasko|Ninong at Ninang:Binibinyagan|Bayanihan House:Lipat|Tawag ng Pamilya:Kumusta|Karaoke Night:Kanta|Videoke Score:Numero|Tsinelas sa Pinto:Bahay|Tabo sa Banyo:Timba|Balikbayan Welcome:Airport|Pasalubong Box:Biyahe|Utang sa Tindahan:Sari-Sari|Tawad sa Palengke:Presyo|Jeepney Biyaheng Bayan:Pasada|Pamasahe sa Jeep:Sukli|Barya sa Alkansya:Tipid|Lola’s Recipe:Pamilya|Lutong Bahay:Kusina|Baon sa Eskuwela:Lunchbox|Classroom Flag Ceremony:Lunes|School Foundation Day:Palatuntunan',
+        'Laro & Libangan': 'Sipa sa Tansan:Tuhog|Luksong Baka:Lundag|Luksong Lubid:Talon|Chinese Garter:Elastiko|Palo Sebo:Langis|Tumbang Preso:Tsineselas|Agawang Panyo:Panyo|Taguan:Hanap|Langit-Lupa:Takas|Piko sa Kalye:Guhit|Patintero Line:Harang|Bulong-Pari:Bulungan|Sungka Board:Kabibe|Dama:Pamato|Dodgeball:Iwas|Tug of War:Hila|Jackstones:Bituin|Jacks:Talbog|Paper Dolls:Gunting|Yo-Yo:Ikot|Hula Hoop:Baywang|Chinese Checkers:Bituin|Chessboard:Reyna|Scrabble Tiles:Salita|Jenga Tower:Tibay|Dominoes:Pares|Playing Cards:Baraha|Old Maid:Baraha|Go Fish:Isda|Crazy Eights:Walo|Solitaire:Baraha|Snakes and Ladders:Hagdan|Ludo:Dado|Monopoly:Boardwalk|Connect Four:Pula|Battleship:Armada|Checkers:Hari|Mahjong Tiles:Hangin|Billiards Cue:Pool|Table Tennis:Paddle|Badminton Shuttlecock:Volante|Volleyball Net:Harang|Sepak Takraw:Rattan|Pickleball Paddle:Wiffle|Tennis Racket:Baseline|Soccer Goal:Net|Futsal Ball:Indoor|Baseball Glove:Catch|Softball Bat:Diamante|Bowling Alley:Strike|Darts Board:Triple|Archery Target:Gitna|Skate Park:Rampa|Roller Skates:Gulong|BMX Bike:Rampa|Surfboard Wax:Alon|Kite Flying:Hangin|Paper Airplane:Tiklop|Rubik’s Cube:Kulay|Magic Trick:Palakpak|Stand-up Comedy:Tawa|Board Game Night:Dado|Escape Room:Susi|Scavenger Hunt:Hanap|Treasure Hunt:Mapa|Puzzle Pieces:Larawan|Talent Show:Entablado|Open Mic:Palabas|Dance Battle:Sayaw|Battle of the Bands:Gitara|Street Dance:Kanto|Talent Contest:Premyo|Hide and Seek:Taguan|Simon Says:Utos|Musical Chairs:Silya|Hot Potato:Ipasa|Red Light Green Light:Tigil',
+        'Pang-araw-araw': 'Tabo:Paligo|Bimpo:Pawis|Alkansya:Barya|Kutsilyo:Hiwa|Tuwalya:Ligo|Sapatos:Paa|Relo:Oras|Sandalyas:Init|Tsinelas sa Bahay:Komportable|Sando:Kuwarto|Punda:Higaan|Kobre-Kama:Kama|Kutson:Tulog|Unan sa Leeg:Biyahe|Hanger:Sampay|Sampayan:Labahan|Sipilyo:Ngipin|Toothpaste:Mint|Floss:Ngipin|Shampoo:Buhok|Conditioner:Kinis|Suklay na Pino:Buhok|Hairbrush:Ayos|Hair Dryer:Init|Razor:Ahit|Nail Clipper:Kuko|Cotton Buds:Tenga|Tissue Roll:Banyo|Wet Wipes:Linisin|Hand Sanitizer:Kamay|Face Mask:Proteksiyon|First Aid Kit:Bandage|Band-Aid:Gasgas|Hot Water Bottle:Init|Thermos:Mainit|Water Jug:Inumin|Tumbler:Baon|Lunch Box:Baon|Food Container:Ulam|Measuring Cup:Kusina|Can Opener:Lata|Bottle Opener:Tansan|Peeler:Balat|Grater:Keso|Whisk:Itlog|Spatula:Baligtad|Tongs:Kapit|Chopping Board:Hiwa|Colander:Salain|Strainer:Sabaw|Funnel:Buhos|Rolling Pin:Harina|Mortar and Pestle:Pangdikdik|Rice Cooker:Kanin|Pressure Cooker:Mabilis|Toaster:Pandesal|Kettle:Kulo|Dish Rack:Hugas|Pot Holder:Mainit|Oven Mitt:Init|Apron:Kusina|Dish Towel:Patuyo|Sponge:Hugas|Scrub Brush:Kuskos|Dustpan:Walis|Mop Bucket:Sahig|Broomstick:Walis|Lint Roller:Balat|Sewing Kit:Karayom|Safety Pin:Kabit|Measuring Tape:Sentimetro|Screwdriver:Turnilyo|Wrench:Pihit|Pliers:Kapit|Flash Drive:Files|Extension Cord:Kuryente|Power Strip:Saksakan|Batteries:Remote|Light Bulb:Ilaw|Doorbell:Pindot|Padlock:Susi|Doormat:Pinto',
+        'American & Global Food': 'Paella:Saffron|Risotto:Arborio|Gnocchi:Patatas|Ravioli:Pasta|Pesto Pasta:Basil|Carbonara:Pancetta|Fettuccine Alfredo:Krema|Macaroni and Cheese:Keso|Chicken Parmesan:Marinara|Osso Buco:Veal|Bruschetta:Tomato|Caprese Salad:Mozzarella|Tiramisu:Kape|Gelato:Italy|Cannoli:Ricotta|Panna Cotta:Krema|Baklava:Honey|Hummus:Chickpeas|Falafel:Garbanzo|Shawarma:Rotisserie|Kebab:Skewer|Moussaka:Talong|Gyro:Pita|Spanakopita:Spinach|Dolma:Grape Leaf|Couscous:Morocco|Tagine:Clay Pot|Shakshuka:Eggs|Bibimbap:Korea|Bulgogi:Beef|Kimchi:Fermented|Tteokbokki:Rice Cake|Japchae:Sweet Potato|Gyoza:Dumpling|Tempura:Batter|Okonomiyaki:Savory Pancake|Takoyaki:Octopus|Onigiri:Rice Ball|Udon:Thick Noodle|Soba:Buckwheat|Donburi:Rice Bowl|Katsu Curry:Breaded|Yakitori:Skewer|Miso Soup:Tofu|Chow Mein:Wok|Mapo Tofu:Sichuan|Kung Pao Chicken:Peanuts|Peking Duck:Beijing|Dim Sum:Steamer|Xiaolongbao:Broth|Hot Pot:Shared|Poke Bowl:Hawaii|Pad Thai:Tamarind|Tom Yum:Spicy|Green Curry:Coconut|Massaman Curry:Peanut|Banh Mi:Vietnam|Pho:Broth|Bun Cha:Hanoi|Satay:Peanut Sauce|Rendang:Slow Cooked|Nasi Goreng:Fried Rice|Beef Wellington:Pastry|Fish and Chips:Vinegar|Shepherd’s Pie:Potato|Bangers and Mash:Sausage|Yorkshire Pudding:Roast|Cornish Pasty:Pastry|Poutine:Curds|Montreal Bagel:Wood Oven|Clam Chowder:New England|Gumbo:Louisiana|Jambalaya:Cajun|Biscuits and Gravy:Breakfast|Buffalo Wings:Hot Sauce|Pulled Pork:Barbecue|Philly Cheesesteak:Roll|Reuben Sandwich:Sauerkraut|Cobb Salad:Avocado',
+        'Places & Landmarks': 'Colosseum:Rome|Leaning Tower of Pisa:Italy|Sagrada Familia:Barcelona|Louvre Museum:Paris|Notre-Dame Cathedral:Paris|Arc de Triomphe:Paris|Buckingham Palace:London|Tower Bridge:Thames|Stonehenge:Wiltshire|Edinburgh Castle:Scotland|Brandenburg Gate:Berlin|Neuschwanstein Castle:Bavaria|Acropolis:Athens|Parthenon:Greece|Hagia Sophia:Istanbul|Blue Mosque:Turkey|Petra:Jordan|Dead Sea:Salt|Burj Khalifa:Dubai|Taj Mahal:Agra|Red Fort:Delhi|Golden Temple:Amritsar|Angkor Wat:Cambodia|Ha Long Bay:Vietnam|Forbidden City:Beijing|Terracotta Army:Xi’an|Tokyo Tower:Japan|Shibuya Crossing:Tokyo|Mount Everest:Himalaya|Machu Picchu:Peru|Christ the Redeemer:Rio|Iguazu Falls:Argentina|Galapagos Islands:Ecuador|Table Mountain:Cape Town|Victoria Falls:Zambezi|Serengeti:Tanzania|Pyramids of Giza:Cairo|Sphinx:Egypt|Kilimanjaro:Tanzania|Sydney Opera House:Australia|Great Barrier Reef:Queensland|Uluru:Outback|Banff National Park:Canada|CN Tower:Toronto|Golden Gate Bridge:San Francisco|Space Needle:Seattle|Mount Rushmore:South Dakota|White House:Washington|Lincoln Memorial:Washington|Empire State Building:Manhattan|One World Trade Center:New York|Central Park:Manhattan|Alcatraz Island:Prison|Hollywood Sign:Los Angeles|Yellowstone:Wyoming|Yosemite:California|Everglades:Florida|Niagara Falls:Canada|Chichen Itza:Yucatan|Teotihuacan:Mexico|Tulum:Mexico|Panama Canal:Ships|Easter Island:Moai|Acadia National Park:Maine|Grand Palace:Bangkok|Marina Bay Sands:Singapore|Petronas Towers:Kuala Lumpur|Borobudur:Indonesia|Fushimi Inari Shrine:Kyoto|Kinkaku-ji:Golden Pavilion|Lotte World Tower:Seoul|Leshan Giant Buddha:China|Mount Kilimanjaro:Peak|Lake Baikal:Siberia',
+        'Everyday English': 'Smartwatch:Wrist|Tablet Computer:Touchscreen|E-Reader:Books|Wireless Mouse:Cursor|Keyboard:Typing|Webcam:Video Call|Microphone:Voice|Speaker:Sound|Router:Wi-Fi|Modem:Internet|Printer:Paper|Scanner:Document|Projector:Screen|Hard Drive:Storage|Memory Card:Camera|SIM Card:Phone|Charger:Cable|Power Bank:Battery|Earbuds:Music|Bluetooth Tracker:Keys|Smart TV:Streaming|Game Controller:Console|Virtual Reality Headset:Immersion|Fitness Tracker:Steps|Digital Thermometer:Temperature|Electric Toothbrush:Brush|Air Purifier:Filter|Humidifier:Moisture|Dehumidifier:Humidity|Space Heater:Winter|Air Conditioner:Cool|Ceiling Fan:Summer|Dishwasher:Plates|Washing Machine:Laundry|Clothes Dryer:Lint|Ironing Board:Clothes|Sewing Machine:Thread|Robot Vacuum:Floor|Door Camera:Visitor|Smart Lock:Code|Smoke Detector:Alarm|Carbon Monoxide Detector:Safety|Surge Protector:Outlet|Ethernet Cable:Network|HDMI Cable:Display|USB Hub:Ports|Tripod:Camera|Ring Light:Portrait|Dash Camera:Driving|GPS Navigator:Route|Digital Scale:Weight|Food Thermometer:Cooking|Electric Kettle:Tea|Coffee Grinder:Beans|Espresso Machine:Crema|Slow Cooker:Stew|Air Fryer:Crispy|Stand Mixer:Dough|Ice Maker:Cubes|Water Filter:Clean|Electric Blanket:Warmth|Night Light:Dark|Motion Sensor:Movement|Smart Plug:Outlet|Weather Station:Forecast|Binoculars:Birds|Telescope:Stars|Compass:North|Luggage Scale:Travel|Portable Projector:Movie|Action Camera:Adventure|Drone:Flight|Label Maker:Office|Paper Shredder:Privacy|Document Safe:Lock|Cash Register:Store|Barcode Scanner:Checkout|Card Reader:Payment|Smart Doorbell:Visitor',
+        'Holidays & Fun': 'Christmas Eve Dinner:Noche Buena|Christmas Caroling:Pamasko|Christmas Tree Topper:Star|Secret Santa:Gift|Gift Exchange:Regalo|New Year Countdown:Midnight|Media Noche:Handaan|Firecracker Ban:Safety|Lunar New Year:Dragon|Red Envelope:Ang Pao|Dragon Dance:Parade|Lantern Festival:Light|Easter Egg Hunt:Basket|Palm Sunday:Palaspas|Good Friday:Procession|Easter Sunday:Resurrection|Mother’s Day:Flowers|Father’s Day:Grill|Graduation Party:Diploma|Wedding Reception:First Dance|Bridal Shower:Gift|Baby Shower:Diaper|Housewarming Party:New Home|Anniversary Dinner:Candlelight|Retirement Party:Farewell|Costume Contest:Prize|Trick or Treat:Candy|Pumpkin Carving:Halloween|Haunted House:Scary|Thanksgiving Parade:Float|Turkey Dinner:Feast|Black Friday:Shopping|Summer Vacation:Beach|Staycation:Hotel|Roadside Picnic:Basket|Beach Bonfire:Marshmallow|Pool Party:Float|Sleepover:Midnight|Movie Marathon:Popcorn|Boardwalk Arcade:Tokens|Amusement Park:Roller Coaster|Ferris Wheel:Height|Carousel:Horse|Water Park:Slide|Carnival Games:Prize|County Fair:Cotton Candy|Food Festival:Stalls|Street Parade:Float|Concert Night:Encore|Music Festival:Wristband|Theater Premiere:Red Carpet|Award Ceremony:Trophy|Photo Booth:Props|Escape Game:Clue|Karaoke Contest:Microphone|Talent Night:Stage|Costume Party:Mask|Masquerade Ball:Ballroom|Garden Party:Tea|Barbecue Cookout:Grill|Pajama Party:Sleepwear|Graduation Ball:Formal|School Prom:Corsage|Sports Day:Relay|Fun Run:Finish Line|Marathon Medal:Runner|Camping Weekend:Campfire|Stargazing Night:Constellation|Bonfire Night:Sparkler|Farewell Party:Goodbye|Welcome Home Party:Surprise|Birthday Piñata:Candy|Surprise Party:Confetti|Baby’s First Birthday:One|Family Reunion:Group Photo|Potluck Dinner:Shared Dish|Sunday Brunch:Pancakes',
+        'Animals & Jobs': 'Pangolin:Scales|Armadillo:Armor|Capybara:Rodent|Sloth:Slow|Anteater:Snout|Platypus:Bill|Meerkat:Sentinel|Lemur:Madagascar|Okapi:Stripes|Wombat:Burrow|Tasmanian Devil:Growl|Porcupine:Quills|Hedgehog:Spines|Chinchilla:Fur|Alpaca:Wool|Llama:Andes|Yak:Himalaya|Bison:Plains|Moose:Antlers|Reindeer:Antlers|Gazelle:Leap|Hyena:Laugh|Cheetah:Speed|Leopard:Spots|Jaguar:Rainforest|Puma:Mountain|Lynx:Ears|Bobcat:Whiskers|Orangutan:Forest|Gorilla:Silverback|Chimpanzee:Tool|Mandrill:Colorful|Flamingo:Pink|Pelican:Pouch|Toucan:Beak|Peacock:Feathers|Hummingbird:Hover|Woodpecker:Tree|Kingfisher:Water|Albatross:Wingspan|Puffin:Beak|Cassowary:Helmet|Emu:Australia|Ostrich:Fast|Kiwi:New Zealand|Condor:Andes|Vulture:Scavenger|Eagle:Talons|Falcon:Dive|Heron:Marsh|Stork:Nest|Crane:Wetland|Salamander:Amphibian|Axolotl:Regrow|Chameleon:Color|Gecko:Cling|Iguana:Reptile|Komodo Dragon:Indonesia|Sea Turtle:Shell|Manatee:Seagrass|Walrus:Tusks|Sea Lion:Flippers|Beluga:White|Orca:Pod|Humpback Whale:Song|Blue Whale:Largest|Narwhal:Tusk|Stingray:Flat|Manta Ray:Wings|Seahorse:Tail|Jellyfish:Sting|Starfish:Arms|Sea Urchin:Spines|Lobster:Claws|Crab:Sideways|Shrimp:Antenna|Beekeeper:Hive|Veterinarian:Clinic|Paramedic:Ambulance|Architect:Blueprint|Electrician:Wire|Plumber:Pipe|Mechanic:Engine|Barista:Espresso|Librarian:Books|Journalist:News|Translator:Languages|Scientist:Lab|Marine Biologist:Ocean|Geologist:Rocks|Botanist:Plants|Meteorologist:Weather|Pharmacist:Medicine|Optometrist:Vision|Therapist:Rehab|Social Worker:Community|Fire Inspector:Safety|Flight Attendant:Cabin|Train Conductor:Rail|Ship Captain:Harbor|Park Ranger:Trail|Archaeologist:Artifacts|Electrician Apprentice:Tools|Tailor:Fabric|Florist:Bouquet|Architectural Modeler:Scale|Veterinary Nurse:Animal'
+      };
+      const knownWordNames = new Set(WORD_BANK.map(item => item.word.toLowerCase()));
+      const expansionGroups = Object.entries(WORD_EXPANSION).map(([category, list]) => ({
+        category,
+        entries: list.split('|')
+      }));
+      const wordsToAdd = WORD_BANK_LIMIT - WORD_BANK.length;
+      const basePerCategory = Math.floor(wordsToAdd / expansionGroups.length);
+      const extraCategorySlots = wordsToAdd % expansionGroups.length;
+      const addedPerCategory = expansionGroups.map(() => 0);
+      for (let index = 0; WORD_BANK.length < WORD_BANK_LIMIT; index++) {
+        let addedThisPass = false;
+        expansionGroups.forEach(({ category, entries }, groupIndex) => {
+          const targetCount = basePerCategory + (groupIndex < extraCategorySlots ? 1 : 0);
+          if (WORD_BANK.length >= WORD_BANK_LIMIT || addedPerCategory[groupIndex] >= targetCount || index >= entries.length) return;
+          const [word, hint] = entries[index].split(':');
+          const normalized = word.toLowerCase();
+          if (!knownWordNames.has(normalized)) {
+            knownWordNames.add(normalized);
+            WORD_BANK.push({ word, category, hint });
+            addedPerCategory[groupIndex]++;
+            addedThisPass = true;
+          }
+        });
+        if (!addedThisPass) break;
+      }
+      if (WORD_BANK.length > WORD_BANK_LIMIT) WORD_BANK.length = WORD_BANK_LIMIT;
+      saveUsed();
       const level = h('select', { id: 'difficultySelect', className: 'select' });
       level.setAttribute('aria-label', 'Difficulty');
       [['random', 'Difficulty: Random'], ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']].forEach(([v, t]) => level.add(new Option(t, v)));

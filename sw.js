@@ -1,5 +1,5 @@
 // Raise VERSION (here and in index.html) and add to changelog.json on every release
-const VERSION = '2.5.0', APP = 'app-' + VERSION, LIBS = 'libs';
+const VERSION = '2.6.0', APP = 'app-' + VERSION, LIBS = 'libs';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'changelog.json'];
 
 self.addEventListener('install', e => {

@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.6.0",
+  "date": "Dec 29, 2026",
+  "changes": [
+   "Centered the pause button between the -30s and +30s timer controls",
+   "Queued sound effects and background music until iPhone audio resumes",
+   "Expanded the word bank to 1,000 entries"
+  ]
+ },
+ {
   "version": "2.5.0",
   "date": "Dec 29, 2026",
   "changes": [
