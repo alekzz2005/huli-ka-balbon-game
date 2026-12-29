@@ -1236,7 +1236,7 @@ body{background-image:linear-gradient(rgba(128,128,160,.09) 2px,transparent 2px)
 h1,h2,h3,.btn,.chip-btn,.mini-btn,.badge,.section-title,.label-xs,.toggle-box-title,.pass-phone-badge,.hint-pill-label,.timer-status,.toast,.tiny-link{font-family:var(--fh)!important;letter-spacing:.03em}
 .btn{font-size:1.3rem}.chip-btn,.mini-btn,.tiny-link{font-size:1.1rem}.section-title{font-size:1.5rem}
 .brand-title,.timer-digits,#timerRingBox text{font-family:var(--fx)!important;letter-spacing:0;line-height:1.5}
-.brand-title{font-size:.75rem}.timer-digits{font-size:1.8rem}.secret-word-text{font-family:var(--fh)!important;text-shadow:3px 3px 0 var(--ink)}
+.brand-title{font-size:.75rem}.timer-digits{font-size:1.8rem}.secret-word-text{font-family:var(--fh)!important;text-shadow:none!important;letter-spacing:.04em}html[data-theme="dark"] .secret-word-text{text-shadow:3px 3px 0 #000!important}
 .card,.banner,.sheet,dialog,.player-item,.toggle-box,.starter-banner,.roulette-card,.impostor-winner-card,.hint-pill,.toast,.footer-bar,.secret-underlay,.swipe-cover{border:3px solid var(--border)!important;box-shadow:4px 4px 0 var(--ink)!important}
 header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--ink)!important}
 .btn,.icon-btn,.chip-btn,.mini-btn,.player-chip,.peek-btn{border:3px solid var(--border)!important;box-shadow:4px 4px 0 var(--ink)!important;transition:none!important}
@@ -1302,6 +1302,10 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 .controls-row>:nth-child(3),#stopAlarmBtn{grid-column:1/-1}
 #goToRevealBtn{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:30}
 #quitRoundBtn{align-self:center;opacity:.85;margin-top:24px!important}
+.facilitator-badge{font-size:11px!important;padding:1px 6px;vertical-align:middle;margin-left:6px;background:var(--amber-bg);color:var(--amber-text);border:2px solid var(--amber-border)}
+.about-bio{text-align:left;line-height:1.55;font-size:15px}
+.about-links{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.about-links a{text-decoration:none;width:100%}
 </style>
 </head>
 <body>
@@ -1453,6 +1457,11 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
               <option value="0">No Limit</option>
             </select>
           </div>
+        </div>
+
+        <div id="facilitatorSettingWrap">
+          <label class="label-xs" for="facilitatorSelect">Facilitator (can change word)</label>
+          <select id="facilitatorSelect" class="select"></select>
         </div>
 
         <div class="toggle-box">
@@ -1817,7 +1826,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         isCardRevealed: false,
         rouletteInterval: null,
         fireworksActive: false,
-        currentStarterId: null
+        currentStarterId: null,
+        facilitatorId: null
       };
 
       function loadPersistence() {
@@ -1844,6 +1854,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
             if (s.impostorCount) $('impostorSelect').value = s.impostorCount;
             if (s.timeLimit !== undefined) $('timerSelect').value = String(s.timeLimit);
             if (typeof s.hintEnabled === 'boolean') $('hintToggle').checked = s.hintEnabled;
+            if (s.facilitatorId) gameState.facilitatorId = s.facilitatorId;
           }
         } catch (e) {}
       }
@@ -1863,7 +1874,8 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
             category: $('categorySelect').value,
             impostorCount: $('impostorSelect').value,
             timeLimit: $('timerSelect').value,
-            hintEnabled: $('hintToggle').checked
+            hintEnabled: $('hintToggle').checked,
+            facilitatorId: getFacilitatorId()
           }));
         } catch (e) {}
       }
@@ -2410,12 +2422,39 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       });
 
       // ==================== PLAYER LIST & DRAG/DROP ====================
+      function getFacilitatorId() {
+        return players.some(p => p.id === gameState.facilitatorId)
+          ? gameState.facilitatorId
+          : (players[0]?.id || null);
+      }
+
+      function isCurrentFacilitator() {
+        const p = players[gameState.currentPlayerIndex];
+        return !!p && p.id === getFacilitatorId();
+      }
+
+      function syncFacilitatorSelect() {
+        const sel = $('facilitatorSelect');
+        if (!sel) return;
+        const activeId = getFacilitatorId();
+        gameState.facilitatorId = activeId;
+        sel.innerHTML = '';
+        players.forEach((p, idx) => {
+          const opt = new Option(`${idx + 1}. ${p.name}`, p.id);
+          if (p.id === activeId) opt.selected = true;
+          sel.add(opt);
+        });
+        sel.disabled = players.length === 0;
+      }
+
       function renderPlayers() {
         const list = $('playerList');
         list.innerHTML = '';
         $('playerCountBadge').textContent = players.length;
         $('startGameBtn').disabled = players.length < 3;
         $('startGameBtn').textContent = players.length < 3 ? `Add ${3 - players.length} more to start` : `Start game with ${players.length} players`;
+        syncFacilitatorSelect();
+        const hostId = getFacilitatorId();
 
         players.forEach((p, idx) => {
           const li = document.createElement('li');
@@ -2434,7 +2473,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
               <span class="cam-badge"><i class="i i-camera" aria-hidden="true"></i></span>
             </button>
             <div class="player-meta">
-              <div class="player-name">${idx + 1}. ${escapeHtml(p.name)}</div>
+              <div class="player-name">${idx + 1}. ${escapeHtml(p.name)}${p.id === hostId ? ' <span class="badge facilitator-badge">Host</span>' : ''}</div>
               <div class="player-sub-actions">
                 <button type="button" class="tiny-link gen-photo-link"><i class="i i-camera" aria-hidden="true"></i> Bobblehead</button>
                 ${p.aiAvatar ? `<button type="button" class="tiny-link danger reset-emoji-link">Remove photo</button>` : ''}
@@ -2645,6 +2684,11 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       ['categorySelect', 'impostorSelect', 'timerSelect', 'hintToggle'].forEach(id => {
         $(id).addEventListener('change', saveSettings);
       });
+      $('facilitatorSelect').addEventListener('change', () => {
+        gameState.facilitatorId = $('facilitatorSelect').value || null;
+        saveSettings();
+        renderPlayers();
+      });
 
       // ==================== GAME START ====================
       function startNewRound() {
@@ -2665,6 +2709,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         gameState.timeLimitSec = Number($('timerSelect').value);
         gameState.remainingSec = gameState.timeLimitSec;
         gameState.currentPlayerIndex = 0;
+        gameState.facilitatorId = getFacilitatorId();
 
         const impSel = $('impostorSelect').value;
         let impCount = 1;
@@ -2743,7 +2788,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         gameState.isCardRevealed = false;
         $('nextPlayerBtn').disabled = true;
         $('coverAvatar').replaceChildren(figureNode(p));
-        $('changeWordBtn').hidden = gameState.currentPlayerIndex !== 0;
+        $('changeWordBtn').hidden = !isCurrentFacilitator();
         $('tapPeekBtn').textContent = 'Tap to peek';
         setCardY(0, false);
         showScreen('screenReveal');
@@ -3056,7 +3101,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           const g = gameState;
           localStorage.setItem(ROUND_KEY, JSON.stringify({ screen, currentWord: g.currentWord, impostorIds: g.impostorIds,
             hintEnabled: g.hintEnabled, currentPlayerIndex: g.currentPlayerIndex, timeLimitSec: g.timeLimitSec,
-            remainingSec: g.remainingSec, currentStarterId: g.currentStarterId }));
+            remainingSec: g.remainingSec, currentStarterId: g.currentStarterId, facilitatorId: getFacilitatorId() }));
         } catch (e) {}
       }
 
@@ -3256,14 +3301,19 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         $('mText').textContent = imp ? 'There is no meaning to show you. Close this and play along.' : (MEANINGS[w.word] || '');
         dlg.showModal();
       });
-      // only the first player (the facilitator) can change the word
+      // only the chosen facilitator can change the word
       const changeBtn = makeBtn('changeWordBtn', 'Change word (facilitator)', async () => {
-        if (gameState.currentPlayerIndex === 0 && await ask('Use another word?', 'Change')) startNewRound();
+        const wasLater = gameState.currentPlayerIndex > 0;
+        const msg = wasLater ? 'Use another word? Everyone will peek again.' : 'Use another word?';
+        if (isCurrentFacilitator() && await ask(msg, 'Change')) {
+          startNewRound();
+          showToast(wasLater ? 'New word picked! Pass back to Player 1.' : 'New word picked!', 'success');
+        }
       });
       $('nextPlayerBtn').after(meaningBtn, changeBtn);
 
       // ==================== v2.0 ====================
-      const VERSION = '2.3.0', REPORT_EMAIL = ''; // put your email here to receive reports
+      const VERSION = '2.4.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
       const h = (tag, props) => Object.assign(document.createElement(tag), props);
       const btn = (text, onclick, cls = 'btn btn-secondary btn-sm') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 
@@ -3335,6 +3385,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           const wasImp = gameState.impostorIds.includes(p.id);
           players.splice(i, 1);
           gameState.impostorIds = gameState.impostorIds.filter(id => id !== p.id);
+          if (gameState.facilitatorId === p.id) { gameState.facilitatorId = players[0]?.id || null; saveSettings(); }
           if (i < gameState.currentPlayerIndex) gameState.currentPlayerIndex--;
           savePlayers(); renderPlayers();
           if (wasImp) {
@@ -3425,11 +3476,21 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       }
 
       // ---- about, install, what's new ----
-      const CREATOR_LINK = ''; // optional: your Facebook or portfolio link
+      const CREATOR_LINK = 'https://alexander-jr-binagatan-portfolio.vercel.app/'; // your portfolio link
+      const CREATOR_FACEBOOK = 'https://www.facebook.com/a.lekzz.jr/'; // your Facebook profile link
       function about() {
-        const nodes = [h('p', { textContent: 'Huli Ka Balbon - Guess the Imposter Game was created by Alekzz.' })];
-        if (CREATOR_LINK) nodes.push(h('a', { href: CREATOR_LINK, target: '_blank', rel: 'noopener', textContent: 'Follow Alekzz' }));
-        sheet('About the creator', nodes);
+        const bio = h('p', {
+          className: 'about-bio',
+          textContent: 'Hey! I’m a BSIT student from Cebu Institute of Technology - University (CIT-U) who loves building fun, offline-friendly web and mobile apps, designing UI/UX, and editing videos. I made Huli Ka Balbon so barkadas and families can play anytime, anywhere—even with zero signal. Thanks for playing!'
+        });
+        const links = h('div', { className: 'about-links' });
+        if (CREATOR_LINK) links.append(h('a', { className: 'btn btn-primary btn-sm', href: CREATOR_LINK, target: '_blank', rel: 'noopener noreferrer', textContent: 'Visit Portfolio' }));
+        if (CREATOR_FACEBOOK) links.append(h('a', { className: 'btn btn-secondary btn-sm', href: CREATOR_FACEBOOK, target: '_blank', rel: 'noopener noreferrer', textContent: 'Facebook Profile' }));
+        sheet('About the creator', [
+          h('p', { textContent: 'Created by Alekzz (Alexander Jr. Binagatan)' }),
+          bio,
+          ...(links.children.length ? [links] : [])
+        ]);
       }
       const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
       let installEvent = null;

@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.4.0",
+  "date": "Dec 29, 2026",
+  "changes": [
+   "Fixed hard-to-read secret word shadow in light mode",
+   "Choose who the facilitator (host) is in Game Settings",
+   "Updated About the creator with bio, portfolio, and Facebook links",
+   "Connected Report / Suggest button email"
+  ]
+ },
+ {
   "version": "2.3.0",
   "date": "Dec 29, 2026",
   "changes": [
