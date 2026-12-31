@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.7.1",
+  "date": "Dec 31, 2026",
+  "changes": [
+   "Restored the original shared audio engine behavior for mobile browsers"
+  ]
+ },
+ {
   "version": "2.7.0",
   "date": "Dec 31, 2026",
   "changes": [

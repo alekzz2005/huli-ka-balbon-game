@@ -1944,73 +1944,40 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       let musicGainNode = null;
       let alarmLoopTimer = null;
       let alarmPlaying = false;
-      let audioResumePromise = null;
-      let audioResumeCallbacks = [];
-
-      function ensureAudioRunning(onReady) {
-        if (!audioCtx) {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (Ctx) {
-            try { audioCtx = new Ctx(); } catch (e) { return false; }
-          }
-        }
-        if (!audioCtx) return false;
-        if (audioCtx.state !== 'running') {
-          if (onReady) audioResumeCallbacks.push(onReady);
-          if (audioResumePromise) return false;
-          try {
-            audioResumePromise = audioCtx.resume().then(() => {
-              audioResumePromise = null;
-              if (!audioCtx || audioCtx.state !== 'running') {
-                audioResumeCallbacks = [];
-                return;
-              }
-              const callbacks = audioResumeCallbacks;
-              audioResumeCallbacks = [];
-              callbacks.forEach(callback => callback());
-            }).catch(() => {
-              audioResumePromise = null;
-              audioResumeCallbacks = [];
-            });
-          } catch (e) {
-            audioResumeCallbacks = [];
-          }
-          return false;
-        }
-        return true;
-      }
 
       function unlockAudio() {
-        ensureAudioRunning();
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state !== 'running') {
+            const resume = audioCtx.resume();
+            if (resume && resume.catch) resume.catch(() => {});
+          }
+        } catch (e) {}
       }
 
       document.addEventListener('pointerdown', () => {
-        if (soundEnabled && (!audioCtx || audioCtx.state !== 'running')) unlockAudio();
+        if (soundEnabled) unlockAudio();
       }, { capture: true, passive: true });
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && soundEnabled && !$('screenTimer').classList.contains('hidden') && !gameState.isPaused && gameState.remainingSec > 0 && musicEnabled) {
-          unlockAudio();
-          if (!musicInterval) startBgMusic();
-        }
-      });
 
       let lastSoundEffectAt = 0;
       function playTickSound(freq = 600, duration = 0.045) {
         if (!soundEnabled) return;
         lastSoundEffectAt = Date.now();
-        if (!ensureAudioRunning(() => { if (soundEnabled) playTickSound(freq, duration); })) return;
+        if (!audioCtx) return;
         try {
-          const now = audioCtx.currentTime;
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
           osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + duration + 0.01);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
         } catch (e) {}
       }
 
@@ -2022,8 +1989,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       // Bright, punchy arcade slot-machine / roulette sound for the impostor reveal
       function playSlotTickSound(step = 0, isFinal = false) {
-        if (!soundEnabled) return;
-        if (!ensureAudioRunning(() => { if (soundEnabled) playSlotTickSound(step, isFinal); })) return;
+        if (!soundEnabled || !audioCtx) return;
         try {
           const now = audioCtx.currentTime;
           if (isFinal) {
@@ -2080,12 +2046,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       function startBgMusic() {
         stopBgMusic();
-        if (!soundEnabled || !musicEnabled) return;
-        if (!ensureAudioRunning(() => {
-          if (soundEnabled && musicEnabled && !gameState.isPaused &&
-            (gameState.timeLimitSec === 0 || gameState.remainingSec > 0) &&
-            !$('screenTimer').classList.contains('hidden')) startBgMusic();
-        })) return;
+        if (!soundEnabled || !musicEnabled || !audioCtx) return;
         try {
           const compressor = audioCtx.createDynamicsCompressor();
           compressor.threshold.setValueAtTime(-18, audioCtx.currentTime);
@@ -2105,9 +2066,6 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           musicStep = 0;
           const playStep = () => {
             if (!soundEnabled || !musicEnabled || !audioCtx || !musicGainNode) return;
-            if (audioCtx.state !== 'running') {
-              try { audioCtx.resume().catch(() => {}); } catch (e) {}
-            }
             const now = audioCtx.currentTime;
             const stepIdx = musicStep % 8;
 
@@ -2193,8 +2151,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
       // Loud Dual-Oscillator Ringtone Alarm
       function playSingleAlarmBurst() {
-        if (!soundEnabled) return;
-        if (!ensureAudioRunning(() => { if (soundEnabled && alarmPlaying) playSingleAlarmBurst(); })) return;
+        if (!soundEnabled || !audioCtx) return;
         try {
           const now = audioCtx.currentTime;
           const comp = audioCtx.createDynamicsCompressor();
@@ -2251,8 +2208,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       }
 
       function playFanfareSound() {
-        if (!soundEnabled) return;
-        if (!ensureAudioRunning(() => { if (soundEnabled) playFanfareSound(); })) return;
+        if (!soundEnabled || !audioCtx) return;
         try {
           const now = audioCtx.currentTime;
           [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
@@ -3496,7 +3452,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       $('nextPlayerBtn').after(meaningBtn, changeBtn);
 
       // ==================== v2.0 ====================
-      const VERSION = '2.7.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
+      const VERSION = '2.7.1', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
       const h = (tag, props) => Object.assign(document.createElement(tag), props);
       const btn = (text, onclick, cls = 'btn btn-secondary btn-sm') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 
