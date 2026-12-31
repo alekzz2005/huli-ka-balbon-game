@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.7.0",
+  "date": "Dec 31, 2026",
+  "changes": [
+   "Removed Quick Add and added player renaming on the setup screen",
+   "Added a first-time tutorial and a how-to-play YouTube link",
+   "Improved setup dropdowns and table-view player name visibility",
+   "Moved Reorder below the player list and added click sound effects",
+   "Restored a shared audio resume flow across devices"
+  ]
+ },
+ {
   "version": "2.6.0",
   "date": "Dec 29, 2026",
   "changes": [

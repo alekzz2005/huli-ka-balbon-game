@@ -7,8 +7,9 @@ An offline-ready, pass-and-play **Guess the Imposter** party game (Pinoy version
 - **Pass-and-play game loop:** Setup → Pass Phone Gate → Swipe/Tap to Reveal → Discussion Timer → Slot Machine Impostor Reveal.
 - **Curated word bank:** Filipino & Global categories with **Easy / Medium / Hard** difficulty filters, used-word tracking, and word meanings.
 - **On-device bobblehead avatars:** Photo cutout powered by MediaPipe Image Segmenter (`@mediapipe/tasks-vision`), cached for offline use.
-- **Player management:** Add/remove, quick-add, recent players, drag/reorder, table (circle) view, mid-game removal (with impostor reassignment if the impostor quits before everyone peeks), and comma-separated import/export.
-- **Audio & effects:** Web Audio API spy music, SFX, alarm, SpeechSynthesis voiceovers, fireworks canvas, and light/dark theme toggle.
+- **Player management:** Add, rename, and remove players; recent players, drag/reorder, table (circle) view, mid-game removal (with impostor reassignment if the impostor quits before everyone peeks), and comma-separated import/export.
+- **First-time help:** An onboarding tutorial and a link to a short how-to-play video.
+- **Audio & effects:** Web Audio API spy music, SFX, alarm, click feedback for buttons and controls, SpeechSynthesis voiceovers, fireworks canvas, and light/dark theme toggle.
 - **Offline & PWA ready:** Service Worker (`sw.js`), Web App Manifest (`manifest.json`), "Add to home screen" prompt, `localStorage` persistence & round recovery, in-app update notices (`changelog.json`), About the creator modal, and Report/Suggest button.
 
 ## Optional Configuration

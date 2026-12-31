@@ -1114,8 +1114,22 @@
     .muted-xs,.brand-sub,.toggle-box-desc,.tiny-link,.label-xs,.checkbox-label,.banner p,.badge,.chip-btn,.hint-pill-label,.timer-status{font-size:14px!important}
     .label-xs,.muted-xs{text-transform:none!important;letter-spacing:0!important}
     .input,.select,.textarea{font-size:16px}
+    .select{
+      appearance:none;
+      -webkit-appearance:none;
+      padding-right:44px;
+      color:var(--text);
+      background-color:var(--surface-2);
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23f43f5e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat:no-repeat;
+      background-position:right 12px center;
+      background-size:18px;
+      font-weight:800;
+      cursor:pointer
+    }
+    .select option{background:var(--surface);color:var(--text)}
     .btn-sm,.player-chip,.toast{font-size:14px}
-    .player-name{font-size:17px;white-space:normal;overflow-wrap:anywhere}
+    .player-name{font-size:17px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
     .btn,.chip-btn,.select,.input{min-height:44px}
     .icon-btn,.mini-btn{width:44px;height:44px;font-size:16px}
     .tiny-link{padding:6px 8px 6px 0;min-height:32px}
@@ -1205,13 +1219,17 @@
     dialog.sheet::backdrop{background:#0f172acc}
     dialog.sheet>*{margin:6px 0}
     dialog.sheet>button{width:100%}
+    dialog.sheet>a.btn,.card>a.btn{display:flex;width:100%;justify-content:center;text-decoration:none}
+    .tutorial-steps{text-align:left;padding-left:26px}
+    .tutorial-steps li{margin:8px 0}
     .chips,.footer-bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
     .chips>p{width:100%}
     .ring{position:relative;width:100%;aspect-ratio:1}
-    .seat{position:absolute;transform:translate(-50%,-50%);background:none;border:2px solid transparent;border-radius:14px;color:inherit;display:flex;flex-direction:column;align-items:center;max-width:76px;overflow:hidden}
-    .seat.picked{border-color:var(--amber)}
+    .seat{position:absolute;transform:translate(-50%,-50%);background:none;border:0;border-radius:14px;color:inherit;display:flex;flex-direction:column;align-items:center;width:120px;max-width:34%;overflow:visible}
+    .seat.picked .avatar-display{outline:3px solid var(--amber);outline-offset:3px}
     .seat .avatar-display{width:44px;height:44px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
     .seat img{width:100%;height:100%;object-fit:cover}
+    .seat small{display:block;width:100%;margin-top:7px;font-size:12px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
     #bigAvatars{width:100%;overflow:hidden;flex-wrap:nowrap;justify-content:flex-start}
     #bigAvatars>.figure{flex:1;height:50vh}
     .reel{display:flex;gap:16px;will-change:transform}
@@ -1220,6 +1238,9 @@
     #screenPass,#screenTimer,#screenResult{justify-content:safe center}
     .section-head{flex-wrap:wrap;gap:8px}
     .section-head span{white-space:nowrap}
+    .player-list-actions{display:flex;justify-content:flex-end;margin-top:12px}
+    .player-name{display:block;width:100%;padding:0;text-align:left;color:inherit;font-weight:900;cursor:pointer}
+    .player-name:hover{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
     .release{text-align:left}
     .release h4{margin:8px 0 4px}
     .release ul{margin:0;padding-left:20px}
@@ -1250,7 +1271,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 .swipe-cover{background:#3b31b8 conic-gradient(#4a40d0 25%,transparent 0 50%,#4a40d0 0 75%,transparent 0) 0 0/24px 24px!important;color:#fff;text-shadow:2px 2px 0 #000}
 .brand-icon,.avatar-btn,.avatar-display,.big-av,.chip-av,.pass-avatar,.starter-avatar,.winner-avatar,.roulette-avatar,.mini-avatar-sq{image-rendering:pixelated;box-shadow:0 0 0 3px var(--amber),3px 3px 0 3px var(--ink)!important}
 .banner img,.banner svg,.seat img{image-rendering:pixelated}
-.seat{border:3px solid var(--border)}
+.seat{border:0}
 .reel{border:6px solid var(--amber)!important;box-shadow:0 0 0 4px var(--accent),0 0 0 8px var(--ink),inset 0 12px 0 rgba(0,0,0,.25),inset 0 -12px 0 rgba(0,0,0,.25)!important}
 .slider{border:3px solid var(--border)}.slider::before{top:1px;left:1px;width:16px;height:16px}
 .drag-handle{image-rendering:pixelated}
@@ -1380,7 +1401,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
             <span><i class="i i-users" aria-hidden="true"></i> Players</span>
             <span id="playerCountBadge" class="badge">0</span>
           </div>
-          <button id="reorderBtn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">Reorder</button>
+          <button id="tableViewBtn" type="button" class="btn btn-secondary btn-sm">Table view</button>
         </div>
 
         <form id="addPlayerForm" class="row">
@@ -1388,22 +1409,17 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           <button type="submit" class="btn btn-primary">+ Add</button>
         </form>
 
-        <div class="quick-wrap">
-          <span class="muted-xs">Quick add:</span>
-          <button type="button" class="chip-btn" data-quick="Kuya Jay">Kuya Jay</button>
-          <button type="button" class="chip-btn" data-quick="Ate Bea">Ate Bea</button>
-          <button type="button" class="chip-btn" data-quick="Marites">Marites</button>
-          <button type="button" class="chip-btn" data-quick="Tito Boy">Tito Boy</button>
-          <button type="button" class="chip-btn" data-quick="Inday">Inday</button>
-        </div>
-
         <ul id="playerList" class="player-list"></ul>
-        <p class="muted-xs">Tap a player’s picture to make a bobblehead. Retake to change outfit. Free, and the photo stays on your phone.</p>
+        <div class="player-list-actions">
+          <button id="reorderBtn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">Reorder</button>
+        </div>
+        <p class="muted-xs">Tap a name to rename it, or tap a player’s picture to make a bobblehead. Retake to change outfit. Free, and the photo stays on your phone.</p>
       </div>
 
       <details class="card">
         <summary>How to play</summary>
         <p>Everyone sees the secret word except the impostor. Take turns giving one clue each, then vote. Don’t make your clue too obvious!</p>
+        <a class="btn btn-secondary" href="https://youtube.com/shorts/qO1C_mxBZ3M?si=SnLp4_lkn0iuB6-N" target="_blank" rel="noopener noreferrer">Watch how to play on YouTube</a>
       </details>
 
       <!-- Import / Export Comma-Separated Names -->
@@ -1928,78 +1944,10 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       let musicGainNode = null;
       let alarmLoopTimer = null;
       let alarmPlaying = false;
-      let iosSilentAudio = null;
       let audioResumePromise = null;
       let audioResumeCallbacks = [];
-      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-      function setPlaybackAudioSession() {
-        try {
-          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
-            navigator.audioSession.type = 'playback';
-          }
-        } catch (e) {}
-      }
-
-      // Create a tiny valid silent WAV blob for older iOS versions without navigator.audioSession
-      // so Web Audio API bypasses the hardware Silent/Mute switch.
-      function ensureIOSSilentFallback() {
-        if (!isIOS || navigator.audioSession || !soundEnabled) return;
-        try {
-          if (!iosSilentAudio) {
-            const sampleRate = 8000;
-            const numSamples = 800; // 0.1s silence
-            const buffer = new ArrayBuffer(44 + numSamples);
-            const view = new DataView(buffer);
-            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
-            writeStr(0, 'RIFF');
-            view.setUint32(4, 36 + numSamples, true);
-            writeStr(8, 'WAVE');
-            writeStr(12, 'fmt ');
-            view.setUint32(16, 16, true);
-            view.setUint16(20, 1, true); // PCM
-            view.setUint16(22, 1, true); // mono
-            view.setUint32(24, sampleRate, true);
-            view.setUint32(28, sampleRate, true);
-            view.setUint16(32, 1, true);
-            view.setUint16(34, 8, true); // 8-bit unsigned
-            writeStr(36, 'data');
-            view.setUint32(40, numSamples, true);
-            for (let i = 0; i < numSamples; i++) view.setUint8(44 + i, 128);
-            const blobUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
-            iosSilentAudio = new Audio(blobUrl);
-            iosSilentAudio.setAttribute('playsinline', '');
-            iosSilentAudio.setAttribute('webkit-playsinline', '');
-            iosSilentAudio.loop = true;
-            iosSilentAudio.volume = 0.01;
-          }
-          if (iosSilentAudio.paused) {
-            const p = iosSilentAudio.play();
-            if (p && p.catch) p.catch(() => {});
-          }
-        } catch (e) {}
-      }
-
-      function pauseIOSSilentFallback() {
-        try {
-          if (iosSilentAudio && !iosSilentAudio.paused) iosSilentAudio.pause();
-        } catch (e) {}
-      }
-
-      function playSilentUnlockBuffer() {
-        if (!audioCtx) return;
-        try {
-          const buf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 22050);
-          const src = audioCtx.createBufferSource();
-          src.buffer = buf;
-          src.connect(audioCtx.destination);
-          src.start(0);
-        } catch (e) {}
-      }
 
       function ensureAudioRunning(onReady) {
-        setPlaybackAudioSession();
         if (!audioCtx) {
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (Ctx) {
@@ -2017,7 +1965,6 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
                 audioResumeCallbacks = [];
                 return;
               }
-              playSilentUnlockBuffer();
               const callbacks = audioResumeCallbacks;
               audioResumeCallbacks = [];
               callbacks.forEach(callback => callback());
@@ -2034,29 +1981,23 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       }
 
       function unlockAudio() {
-        setPlaybackAudioSession();
-        ensureIOSSilentFallback();
         ensureAudioRunning();
       }
 
-      // Keep iOS AudioContext awake/resumed after app switches, locks, or speechSynthesis interruptions
-      setPlaybackAudioSession();
-      ['pointerdown', 'touchstart', 'click'].forEach(evt => {
-        document.addEventListener(evt, () => {
-          if (soundEnabled && (!audioCtx || audioCtx.state !== 'running')) unlockAudio();
-        }, { capture: true, passive: true });
-      });
+      document.addEventListener('pointerdown', () => {
+        if (soundEnabled && (!audioCtx || audioCtx.state !== 'running')) unlockAudio();
+      }, { capture: true, passive: true });
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-          pauseIOSSilentFallback();
-        } else if (soundEnabled && !$('screenTimer').classList.contains('hidden') && !gameState.isPaused && gameState.remainingSec > 0 && musicEnabled) {
+        if (!document.hidden && soundEnabled && !$('screenTimer').classList.contains('hidden') && !gameState.isPaused && gameState.remainingSec > 0 && musicEnabled) {
           unlockAudio();
           if (!musicInterval) startBgMusic();
         }
       });
 
+      let lastSoundEffectAt = 0;
       function playTickSound(freq = 600, duration = 0.045) {
         if (!soundEnabled) return;
+        lastSoundEffectAt = Date.now();
         if (!ensureAudioRunning(() => { if (soundEnabled) playTickSound(freq, duration); })) return;
         try {
           const now = audioCtx.currentTime;
@@ -2072,6 +2013,12 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           osc.stop(now + duration + 0.01);
         } catch (e) {}
       }
+
+      document.addEventListener('click', e => {
+        const target = e.target instanceof Element ? e.target.closest('button, a, summary, select, label, input[type="checkbox"], input[type="radio"]') : null;
+        if (!target || target.disabled || !soundEnabled || Date.now() - lastSoundEffectAt < 90) return;
+        playTickSound(720, 0.035);
+      });
 
       // Bright, punchy arcade slot-machine / roulette sound for the impostor reveal
       function playSlotTickSound(step = 0, isFinal = false) {
@@ -2139,7 +2086,6 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
             (gameState.timeLimitSec === 0 || gameState.remainingSec > 0) &&
             !$('screenTimer').classList.contains('hidden')) startBgMusic();
         })) return;
-        ensureIOSSilentFallback();
         try {
           const compressor = audioCtx.createDynamicsCompressor();
           compressor.threshold.setValueAtTime(-18, audioCtx.currentTime);
@@ -2347,7 +2293,6 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         if (!soundEnabled) {
           stopBgMusic();
           stopAlarmSound();
-          pauseIOSSilentFallback();
           try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
         } else {
           playTickSound(700, 0.05);
@@ -2673,7 +2618,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
               <span class="cam-badge"><i class="i i-camera" aria-hidden="true"></i></span>
             </button>
             <div class="player-meta">
-              <div class="player-name">${idx + 1}. ${escapeHtml(p.name)}${p.id === hostId ? ' <span class="badge facilitator-badge">Host</span>' : ''}</div>
+              <button type="button" class="player-name" aria-label="Rename ${escapeHtml(p.name)}">${idx + 1}. ${escapeHtml(p.name)}${p.id === hostId ? ' <span class="badge facilitator-badge">Host</span>' : ''}</button>
               <div class="player-sub-actions">
                 <button type="button" class="tiny-link gen-photo-link"><i class="i i-camera" aria-hidden="true"></i> Bobblehead</button>
                 ${p.aiAvatar ? `<button type="button" class="tiny-link danger reset-emoji-link">Remove photo</button>` : ''}
@@ -2695,6 +2640,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 
           li.querySelector('.avatar-btn').addEventListener('click', triggerCamera);
           li.querySelector('.gen-photo-link').addEventListener('click', triggerCamera);
+          li.querySelector('.player-name').addEventListener('click', () => renamePlayer(p));
 
           const resetLink = li.querySelector('.reset-emoji-link');
           if (resetLink) {
@@ -2807,10 +2753,6 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         e.preventDefault();
         addPlayerByName($('playerNameInput').value);
         $('playerNameInput').value = '';
-      });
-
-      document.querySelectorAll('[data-quick]').forEach(btn => {
-        btn.addEventListener('click', () => addPlayerByName(btn.dataset.quick));
       });
 
       // ==================== IMPORT / EXPORT COMMA-SEPARATED NAMES ====================
@@ -3554,7 +3496,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       $('nextPlayerBtn').after(meaningBtn, changeBtn);
 
       // ==================== v2.0 ====================
-      const VERSION = '2.6.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
+      const VERSION = '2.7.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
       const h = (tag, props) => Object.assign(document.createElement(tag), props);
       const btn = (text, onclick, cls = 'btn btn-secondary btn-sm') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 
@@ -3573,6 +3515,56 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           const d = sheet(message, [btn(yes, () => { ok = true; d.close(); }, 'btn btn-primary')], 'Cancel');
           d.addEventListener('close', () => done(ok));
         });
+      }
+
+      const HOW_TO_VIDEO = 'https://youtube.com/shorts/qO1C_mxBZ3M?si=SnLp4_lkn0iuB6-N';
+      const TUTORIAL_KEY = 'impostor_ph_tutorial_seen';
+      function showOnboarding() {
+        const steps = h('ol', { className: 'tutorial-steps' });
+        [
+          'Add at least 3 players and choose the game settings.',
+          'Pass the phone around so each player can privately see their role.',
+          'Take turns giving clues, discuss, and vote for the impostor.'
+        ].forEach(text => steps.appendChild(h('li', { textContent: text })));
+        const video = h('a', {
+          className: 'btn btn-primary',
+          href: HOW_TO_VIDEO,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          textContent: 'Watch how to play on YouTube'
+        });
+        const d = sheet('Welcome to Huli Ka Balbon!', [
+          h('p', { textContent: 'Here’s the quick guide for your first round:' }),
+          steps,
+          h('p', { textContent: 'Want to see a round in action? Watch this short video before you start.' }),
+          video
+        ], 'Let’s play');
+        return d;
+      }
+
+      function renamePlayer(player) {
+        const input = h('input', { className: 'input', type: 'text', maxLength: 20, value: player.name });
+        input.setAttribute('aria-label', 'Player name');
+        const save = btn('Save name', () => {
+          const name = input.value.trim();
+          if (!name) return showToast('Enter a player name.', 'error');
+          if (players.some(other => other.id !== player.id && other.name.toLowerCase() === name.toLowerCase())) {
+            return showToast('That name is already in the list!', 'error');
+          }
+          player.name = name;
+          savePlayers();
+          renderPlayers();
+          dialog.close();
+        }, 'btn btn-primary');
+        const dialog = sheet('Rename player', [input, save], 'Cancel');
+        input.addEventListener('keydown', event => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            save.click();
+          }
+        });
+        input.focus();
+        input.select();
       }
 
       // ---- recent players ----
@@ -3615,7 +3607,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         draw();
         sheet('Table view', [h('p', { textContent: 'Pass clockwise from 1. Tap two players to swap seats.' }), ring], 'Done');
       }
-      $('reorderBtn').before(btn('Table view', tableView));
+      $('tableViewBtn').addEventListener('click', tableView);
 
       // ---- remove a player mid-game ----
       function leaveMenu(screen) {
@@ -3786,6 +3778,11 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
         const offerInstall = () => {
           if (!installed() && !store('impostor_ph_install') && !currentScreen()) { store('impostor_ph_install', '1'); installSheet(); }
         };
+        if (!store(TUTORIAL_KEY)) {
+          store(TUTORIAL_KEY, '1');
+          showOnboarding().addEventListener('close', offerInstall);
+          return;
+        }
         const seen = store('impostor_ph_seen');
         store('impostor_ph_seen', VERSION);
         if (returning && seen !== VERSION) sheet('What’s new', (await logNodes()).slice(0, 1), 'Got it').addEventListener('close', offerInstall);
