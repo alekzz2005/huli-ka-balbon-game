@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.8.1",
+  "date": "Jan 1, 2027",
+  "changes": [
+   "Moved the More games shelf to the bottom of the setup screen"
+  ]
+ },
+ {
   "version": "2.8.0",
   "date": "Jan 1, 2027",
   "changes": [
