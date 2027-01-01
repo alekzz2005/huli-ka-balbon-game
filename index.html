@@ -3480,12 +3480,17 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       $('nextPlayerBtn').after(meaningBtn, changeBtn);
 
       // ==================== v2.0 ====================
-      const VERSION = '2.8.1', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
+      const VERSION = '2.8.2', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
       const h = (tag, props) => Object.assign(document.createElement(tag), props);
       const btn = (text, onclick, cls = 'btn btn-secondary btn-sm') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 
       const GAME_LIBRARY = [
-        // Add future games here: { title: 'Game name', description: 'Short blurb', url: 'https://...', image: 'cover.png' }
+        {
+          title: 'UNNO · Color Clash',
+          description: 'A pixel-art color-matching card game with Pinoy barkada house rules.',
+          url: 'https://color-clash-unno-card-game.vercel.app/',
+          image: 'unno-icon-192.png'
+        }
       ];
       function renderGameLibrary() {
         const shelf = $('gameLibrary');
