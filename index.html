@@ -1337,6 +1337,23 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
 .about-bio{text-align:left;line-height:1.55;font-size:15px}
 .about-links{display:flex;flex-direction:column;gap:10px;margin:10px 0}
 .about-links a{text-decoration:none;width:100%}
+.brand-icon{object-fit:cover}
+.game-library{gap:12px}
+.game-library .section-head{align-items:flex-start}
+.game-library .section-title{display:flex;align-items:center;gap:8px}
+.game-library-intro{margin-top:4px}
+.game-shelf{display:flex;gap:12px;overflow-x:auto;padding:2px 4px 10px;scroll-snap-type:x mandatory}
+.game-shelf:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.game-tile{display:flex;flex:0 0 176px;flex-direction:column;gap:8px;min-height:196px;padding:10px;color:var(--text);text-decoration:none;background:var(--surface-2);border:2px solid var(--border);box-shadow:3px 3px 0 var(--ink);scroll-snap-align:start}
+.game-tile:hover{transform:translateY(-2px);background:var(--surface-3)}
+.game-tile:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+.game-tile img{width:100%;height:88px;object-fit:cover;background:var(--bg);image-rendering:pixelated}
+.game-tile-title{font-weight:900}
+.game-tile-description{flex:1;color:var(--text-muted);font-size:.85rem;line-height:1.35}
+.game-tile-action{font-weight:800;color:var(--primary)}
+.game-shelf-empty{display:flex;align-items:center;gap:12px;min-height:90px;padding:12px;background:var(--surface-2);border:2px dashed var(--border)}
+.game-shelf-empty img{width:48px;height:48px;image-rendering:pixelated}
+.game-shelf-empty p{margin:0}
 </style>
 </head>
 <body>
@@ -1365,7 +1382,7 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
   <header>
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-icon"><i class="i i-search" aria-hidden="true"></i></div>
+        <img class="brand-icon" src="icon.svg" alt="Huli Ka Balbon icon" width="40" height="40">
         <div>
           <div class="brand-title">HULI KA <span>BALBON</span></div>
           <div class="brand-sub">Game by Alekzz</div>
@@ -1446,6 +1463,17 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
           <button id="loadNamesBtn" type="button" class="btn btn-primary btn-sm">Load Names</button>
         </div>
       </details>
+
+      <section class="card game-library" aria-labelledby="gameLibraryTitle">
+        <div class="section-head">
+          <div>
+            <div id="gameLibraryTitle" class="section-title"><i class="i i-dices" aria-hidden="true"></i> More games</div>
+            <p class="muted-xs game-library-intro">Pick another game from the Alekzz shelf.</p>
+          </div>
+          <span id="gameLibraryCount" class="badge" aria-label="Available games">0</span>
+        </div>
+        <div id="gameLibrary" class="game-shelf" aria-live="polite"></div>
+      </section>
 
       <!-- Game Settings -->
       <div class="card">
@@ -3452,9 +3480,53 @@ header{border-bottom:4px solid var(--accent)!important;box-shadow:0 4px 0 var(--
       $('nextPlayerBtn').after(meaningBtn, changeBtn);
 
       // ==================== v2.0 ====================
-      const VERSION = '2.7.1', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
+      const VERSION = '2.8.0', REPORT_EMAIL = 'binagatanalexander2005@gmail.com'; // put your email here to receive reports
       const h = (tag, props) => Object.assign(document.createElement(tag), props);
       const btn = (text, onclick, cls = 'btn btn-secondary btn-sm') => h('button', { type: 'button', className: cls, textContent: text, onclick });
+
+      const GAME_LIBRARY = [
+        // Add future games here: { title: 'Game name', description: 'Short blurb', url: 'https://...', image: 'cover.png' }
+      ];
+      function renderGameLibrary() {
+        const shelf = $('gameLibrary');
+        const games = GAME_LIBRARY.filter(game => {
+          try {
+            const url = new URL(game.url, location.href);
+            if (url.protocol === 'https:' || url.protocol === 'http:') return true;
+          } catch (error) {
+            console.error(`Invalid game link for "${game.title}".`, error);
+          }
+          console.error(`Game link for "${game.title}" must use http or https.`);
+          return false;
+        });
+        $('gameLibraryCount').textContent = String(games.length);
+        if (!games.length) {
+          const empty = h('div', { className: 'game-shelf-empty' });
+          empty.append(
+            h('img', { src: 'icon.svg', alt: '', width: 48, height: 48 }),
+            h('p', { textContent: 'More games are on the way. Check back soon!' })
+          );
+          shelf.replaceChildren(empty);
+          return;
+        }
+
+        shelf.replaceChildren(...games.map(game => {
+          const link = h('a', {
+            className: 'game-tile',
+            href: game.url,
+            target: '_blank',
+            rel: 'noopener noreferrer'
+          });
+          link.append(
+            h('img', { src: game.image || 'icon.svg', alt: '', loading: 'lazy' }),
+            h('span', { className: 'game-tile-title', textContent: game.title }),
+            h('span', { className: 'game-tile-description', textContent: game.description }),
+            h('span', { className: 'game-tile-action', textContent: 'Play game ↗' })
+          );
+          return link;
+        }));
+      }
+      renderGameLibrary();
 
       function sheet(title, nodes, closeLabel = 'Close') {
         const d = h('dialog', { className: 'sheet' });

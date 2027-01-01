@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.8.0",
+  "date": "Jan 1, 2027",
+  "changes": [
+   "Updated the app header with the official game icon",
+   "Added a shelf for launching other Alekzz games"
+  ]
+ },
+ {
   "version": "2.7.1",
   "date": "Dec 31, 2026",
   "changes": [
